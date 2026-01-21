@@ -680,27 +680,14 @@ public:
         }
     }
 
-    ~BankSystem() {
-
-    }
+    ~BankSystem() {}
 };
 
-void solve() {
+
+int main() {
     pre();
     BankSystem bs;
     bs.Start();
-
-
-}
-
-int main() {
-    //SANDOR
-    // File();
-    solve();
-    /*
-     *
-     * love gogo;lfd;,;l,fd
-     */
 
     return 0;
 }
