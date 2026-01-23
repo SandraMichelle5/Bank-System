@@ -179,7 +179,7 @@ public:
     SavingAcc(int AccNum, string &NationalId) : Account(AccNum, NationalId) {}
 
     int MonthlyTransLimit() override {
-        return 5;
+        return 10;
     }
 };
 
@@ -188,7 +188,7 @@ static int AccCounter = 0;
 class AccountManager {
     unordered_map<int, CurrentAcc *> CurAcc;
     unordered_map<int, SavingAcc *> SaveAcc;
-    unordered_map<int, string> exist;
+    map<int, string> exist;
     double interstRate = 0.1;
     vector<int> ac;
     Helper h;
@@ -197,7 +197,7 @@ public:
     void AddCurAcc(string id) {
         AccCounter++;
         CurrentAcc *CA = new CurrentAcc(AccCounter, id);
-        cout << "New Current ACC was created\n";
+        cout << "New Current account has been created.\n";
         CurAcc[AccCounter] = CA;
         exist[AccCounter] = id;
         ac.push_back(AccCounter);
@@ -206,14 +206,14 @@ public:
     void AddSavingAcc(string id) {
         AccCounter++;
         SavingAcc *SA = new SavingAcc(AccCounter, id);
-        cout << "New Saving ACC was created\n";
+        cout << "New Saving account has been created.\n";
         SaveAcc[AccCounter] = SA;
         exist[AccCounter] = id;
         ac.push_back(AccCounter);
     }
 
     int ShowAccoounts() {
-        cout << "Here's your Account's number:\n";
+        cout << "Choose account number:\n";
         return h.showMenu(ac);
     }
 
@@ -226,7 +226,7 @@ public:
         if (exist.count(accNum) && exist[accNum] == Id) {
             return 1;
         }
-        cout << "Account does not exist with the given Id\n";
+        cout << "Account doesn't exist with the given Id.\n";
         return 0;
     }
 
@@ -236,7 +236,6 @@ public:
             acc.second->AddTOBalance(ceil(accBalance * interstRate) * num_of_months);
         }
     }
-
 
     ~AccountManager() {
         for (auto acc: CurAcc) {
@@ -251,8 +250,8 @@ public:
 //--------------------------------------------------------CARD-----------------------------------------------------------------
 class Card {
 protected:
-    string CardNum;//16 dig
-    string Cvv;//3 dig
+    string CardNum;
+    string Cvv;
     Account *ac;
     Hash hs;
     pair<long long, long long> hashed_pass;
@@ -266,20 +265,11 @@ public:
         if (!pass) {
             hs.set_hash(Hpass);
             hashed_pass = hs.get_hash();
-            cout << "Password has been set successfully\n";
+            cout << "Password has been set successfully.\n";
         } else {
-            cout << "Password was already set\n";
+            cout << "Password was already set.\n";
         }
         pass = 1;
-    }
-    void UpdatePass(string OldPass, string NewPass) {
-        if (checkPass(OldPass)) {
-            hs.set_hash(NewPass);
-            hashed_pass = hs.get_hash();
-            cout << "Password has updated successfully\n";
-        } else {
-            cout << "Wrong password\n";
-        }
     }
 
     bool checkPass(string password) {
@@ -288,21 +278,22 @@ public:
         return tmp.get_hash() == hashed_pass;
     }
 
-    long long AccBalance() {
+    long long AccBalance() const {
         return ac->GetAccBalance();
     }
 
-    void AddToBalance(long long Amount) {
+    void AddToBalance(long long Amount) const {
         ac->AddTOBalance(Amount);
     }
 
-    void RemoveFromBalance(long long Amount) {
+    void RemoveFromBalance(long long Amount) const {
         ac->removefromBalance(Amount);
     }
 
     virtual string CardType() = 0;
 
-    virtual long long CalcWithdrawFee(long long Amount) = 0;//Amount
+    virtual long long CalcWithdrawFee(long long Amount) = 0;
+
     virtual ~Card() {}
 
 };
@@ -351,9 +342,10 @@ public:
 };
 
 class CardManager {
+    Helper h;
     unordered_map<string, bool> reservedCardNums;
     unordered_map<string, Card *> cards;
-
+    vector<string> cardnum;
     CardIssur cI;
 public:
 
@@ -366,10 +358,11 @@ public:
                 break;
             }
         }
-        cout << "New Visa card has been created\n";
+        cout << "New visa card has been created.\n";
         Card *c = new VisaCard(cn, cvv, acc);
         cards[cn] = c;
         reservedCardNums[cn] = 1;
+        cardnum.push_back(cn);
         return c;
     }
 
@@ -384,24 +377,23 @@ public:
         }
         Card *c = new MasterCard(cn, cvv, acc);
         cards[cn] = c;
-        cout << "New Master card has been created\n";
+        cout << "New master card has been created.\n";
         reservedCardNums[cn] = 1;
+        cardnum.push_back(cn);
         return c;
     }
 
     bool Check(string cardNum, string pass) {
         if (!reservedCardNums.count(cardNum) || !cards[cardNum]->checkPass(pass)) {
-            cout << "invalid num or password, try again\n";
+            cout << "invalid card num or password, try again.\n";
             return 0;
         }
         return 1;
     }
-    void showCards(){
-        cout<<"Here's your cards numbers\n";
-        int cnt=1;
-        for(auto c:cards){
-            cout<<cnt++<<". "<<c.first<<"\n";
-        }
+
+    string showCards() {
+        cout << "Here's your cards numbers:\n";
+        return cardnum[(h.showMenu(cardnum)) - 1];
     }
 
     Card *GetCard(string cardNum) {
@@ -409,7 +401,7 @@ public:
     }
 
     ~CardManager() {
-        for (auto &c: cards){
+        for (auto &c: cards) {
             delete c.second;
         }
     }
@@ -422,16 +414,16 @@ class CardService {
 public:
     void DepositMoney(Card *c, long long Amount) {
         c->AddToBalance(Amount);
-        cout << "Money has added successfully\n";
     }
 
-    void WithdrawMoney(Card *c, long long Amount) {
+    bool WithdrawMoney(Card *c, long long Amount) {
         long long total = Amount + c->CalcWithdrawFee(Amount);
         if (total <= c->AccBalance()) {
             c->RemoveFromBalance(total);
-            cout << "Money has withdrawn successfully\n";
+            return true;
         } else {
             cout << "Can't afford the desired money\n";
+            return false;
         }
     }
 
@@ -439,30 +431,63 @@ public:
 
 
 //--------------------------------------------------------------------Transaction---------------------------------------------------------------------
+static int Trans_id = 1;
 
 class Transaction {
     Helper h;
     string Date = h.getDate();
-    Account *ac;
-    int TransactionId;
-    long long TransactedAmount;
-    string TransType;//deposit,withdraw
+    int transId = Trans_id;
+    long long transAmount;
+    string transType;
 public:
-    Transaction(Account *ac, int TransactionId, long long TransactedAmount, const string &TransType) :
-            ac(ac), TransactionId(TransactionId), TransactedAmount(TransactedAmount), TransType(TransType) {}
+    Transaction(const long long &TransactedAmount, const string &TransType) :
+            transAmount(TransactedAmount), transType(TransType) {}
 
+    string getTransType() const {
+        return transType;
+    }
+
+    string getDate() const {
+        return Date;
+    }
+
+    int getId() const {
+        return transId;
+    }
+
+    long long getTransAmount() const {
+        return transAmount;
+    }
 
 };
 
 
 class TransactService {
-    unordered_map<string, vector<Transaction>> CardTrans;//key:cardnum
+    unordered_map<string, vector<Transaction>> CardTrans;
 public:
 
-    void MakeTrans(const string &cardNum, const Transaction &T) {
+    void AddTrans(const string &cardNum, const Transaction &T) {
         CardTrans[cardNum].push_back(T);
-        cout << "Transaction has successfully added\n";
+        cout << "Transaction completed successfully.\n";
+        Trans_id++;
     }
+
+    void showTransactions(const string &cardNum) {
+        if (!CardTrans.count(cardNum) || CardTrans[cardNum].empty()) {
+            cout << "No transactions found for this card.\n";
+            return;
+        }
+
+        int cnt = 1;
+        for (const auto &t: CardTrans[cardNum]) {
+            cout << cnt++ << ") " << t.getTransType()
+                 << " | Amount: " << t.getTransAmount()
+                 << " | Date: " << t.getDate()
+                 << " | Transaction ID: " << t.getId()
+                 << "\n";
+        }
+    }
+
 
 };
 
@@ -471,12 +496,12 @@ public:
 class User {
     string firstName, lastName;
     string NationalId;
-    vector<Card*> Cards;
+    vector<Card *> Cards;
 public:
     User(const string &NationalId, const string &first, const string &last) : NationalId(NationalId), firstName(first),
                                                                               lastName(last) {}
 
-    string GetNationalId() {
+    string GetNationalId() const {
         return NationalId;
     }
 
@@ -484,9 +509,6 @@ public:
         Cards.push_back(card);
     }
 
-
-    ~User() {
-    }
 
 };
 
@@ -506,7 +528,7 @@ public:
     }
 
     User *getUser(const string &nationalId) {
-            return users[nationalId];
+        return users[nationalId];
     }
 
     ~UserManger() {
@@ -517,10 +539,12 @@ public:
 };
 
 class BankSystem {
+
     UserManger UManager;
     AccountManager AManger;
     CardManager CManager;
     CardService cs;
+    TransactService ts;
     User *u;
     vector<string> options;
     Helper h;
@@ -547,11 +571,11 @@ class BankSystem {
 
     void CreateUser() {
         string nationalId, FirstName, LastName;
-        cout << "Please enter your first name\n";
+        cout << "Please enter your first name.\n";
         cin >> FirstName;
-        cout << "Please enter your last name\n";
+        cout << "Please enter your last name.\n";
         cin >> LastName;
-        cout << "Please enter your national Id\n";
+        cout << "Please enter your national Id.\n";
         cin >> nationalId;
 
         UManager.createUser(nationalId, FirstName, LastName);
@@ -571,30 +595,30 @@ class BankSystem {
 
         Account *ac;
         while (1) {
-            cout << "Please enter AccNum\n";
             int AccNum = AManger.ShowAccoounts();
             if (AManger.Check(AccNum, u->GetNationalId())) {
                 ac = AManger.GetAcc(AccNum);
                 break;
             }
-            cout << "No exising Account ,try again\n";
+            cout << "No exising account found.\n";
         }
-        cout << "Please enter visa type\n";
+        cout << "Please select card type.\n";
+
         options = {"Visa Card", "Master Card"};
         int ch = h.showMenu(options);
         Card *c;
         if (ch == 1) {
-            c=CManager.IssueVisa(ac);
-            cout<<"please set your card password\n";
+            c = CManager.IssueVisa(ac);
+            cout << "please set your card password.\n";
             string pass;
-            cin>>pass;
+            cin >> pass;
             c->SetPass(pass);
             u->AddCard(c);
         } else {
-            c=CManager.IssueMaster(ac);
-            cout<<"please set your card password\n";
+            c = CManager.IssueMaster(ac);
+            cout << "please set your card password.\n";
             string pass;
-            cin>>pass;
+            cin >> pass;
             c->SetPass(pass);
             u->AddCard(c);
         }
@@ -602,46 +626,65 @@ class BankSystem {
 
     void WithDraw() {
         Card *c;
-
+        string cardNum;
         while (1) {
-            cout << "Please enter card Number\n";
-            CManager.showCards();
-            string num, pass;
-            cin >> num;
-            cout << "Please enter card password\n";
+            cout << "Please enter card Number.\n";
+            cardNum = CManager.showCards();
+            string pass;
+            cout << "Please enter card password.\n";
             cin >> pass;
-            if (CManager.Check(num, pass)) {
-                c = CManager.GetCard(num);
+            if (CManager.Check(cardNum, pass)) {
+                c = CManager.GetCard(cardNum);
                 break;
             }
         }
-        cout << "Enter the number of money\n";
+        cout << "Enter the amount.\n";
         int amount;
         cin >> amount;
-        cs.WithdrawMoney(c, amount);
+        if (cs.WithdrawMoney(c, amount)) {
+            Transaction t(amount, "Withdraw");
+            ts.AddTrans(cardNum, t);
+        }
+
     }
 
     void Deposit() {
         Card *c;
-
+        string cardNum;
         while (1) {
-            cout << "Please enter card Number\n";
-            CManager.showCards();
-            string num, pass;
-            cin >> num;
-            cout << "Please enter card password\n";
+            cout << "Please enter card Number.\n";
+            cardNum = CManager.showCards();
+            string pass;
+            cout << "Please enter card password.\n";
             cin >> pass;
-            if (CManager.Check(num, pass)) {
-                c = CManager.GetCard(num);
+            if (CManager.Check(cardNum, pass)) {
+                c = CManager.GetCard(cardNum);
                 break;
             }
         }
-        cout << "Enter the number of money\n";
+        cout << "Enter the amount.\n";
         int amount;
         cin >> amount;
+        Transaction t(amount, "Deposit");
+        ts.AddTrans(cardNum, t);
         cs.DepositMoney(c, amount);
     }
 
+    void showTransaction() {
+        string cardNum;
+        while (1) {
+            cout << "Please enter card Number.\n";
+            cardNum = CManager.showCards();
+            string pass;
+            cout << "Please enter card password.\n";
+            cin >> pass;
+            if (CManager.Check(cardNum, pass)) {
+                break;
+            }
+        }
+        cout << "\nTransaction History for Card " << cardNum << ":\n";
+        ts.showTransactions(cardNum);
+    }
 
 public:
     void Start() {
@@ -655,27 +698,29 @@ public:
                 break;
             } else {
                 string nationalId;
-                cout << "Please enter your national Id\n";
+                cout << "Please enter your national Id.\n";
                 cin >> nationalId;
                 if (UManager.check(nationalId)) {
                     u = UManager.getUser(nationalId);
                     break;
                 }
-                cout << "No existing User\n";
+                cout << "No existing User.\n";
             }
 
         }
         while (1) {
-            options = {"Create acc", "Create Card", "Withdraw", "Deposit", "Exit"};
-            int ch = h.showMenu(options);
-            if (ch == 1)
+            options = {"Create acc", "Create card", "Deposit", "Withdraw", "Show my transactions", "Exit"};
+            int choice = h.showMenu(options);
+            if (choice == 1)
                 CreateAcc();
-            else if (ch == 2)
+            else if (choice == 2)
                 CreateCard();
-            else if (ch == 3)
-                WithDraw();
-            else if (ch == 4)
+            else if (choice == 3)
                 Deposit();
+            else if (choice == 4)
+                WithDraw();
+            else if (choice == 5)
+                showTransaction();
             else break;
         }
     }
