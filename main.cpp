@@ -709,7 +709,7 @@ public:
 
         }
         while (1) {
-            options = {"Create acc", "Create card", "Deposit", "Withdraw", "Show my transactions", "Exit"};
+            options = {"Create account", "Create card", "Deposit", "Withdraw", "Show my transactions", "Exit"};
             int choice = h.showMenu(options);
             if (choice == 1)
                 CreateAcc();
